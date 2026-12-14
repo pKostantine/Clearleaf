@@ -1,0 +1,6 @@
+bin/
+obj/
+dist/
+build/
+*.user
+.vs/
