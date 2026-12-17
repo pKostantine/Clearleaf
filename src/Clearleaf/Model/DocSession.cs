@@ -58,6 +58,10 @@ public sealed class DocSession : INotifyPropertyChanged
     public string FilePath { get; private set; }
     public string Password { get; private set; }
     public List<OutlineItem> Outline { get; private set; } = new();
+
+    /// <summary>Dark Pages for this document only. Explicit means the user chose it for this PDF.</summary>
+    public bool DarkPages { get; set; }
+    public bool DarkPagesExplicit { get; set; }
     public bool HasForm => Doc?.HasForm == true;
 
     bool _dirty;

@@ -90,7 +90,7 @@ public sealed class PageListBox : ListBox
         if (_s == null || p.ThumbVersion == p.Version) return;
         int version = p.Version;
         var s = _s;
-        _ = Render(s, p, version, App.DarkPagesActive);
+        _ = Render(s, p, version, s.DarkPages);
     }
 
     async Task Render(DocSession s, PageModel p, int version, bool dark)

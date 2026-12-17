@@ -132,11 +132,11 @@ public sealed partial class DocumentView
 
     public void DrawToolPreview(DrawingContext dc, PageModel page, PageXform xf)
     {
-        if (_preview != null && _dragPage == page) MarkupLayer.DrawAnnotation(dc, xf, _preview, FormatText);
+        if (_preview != null && _dragPage == page) MarkupLayer.DrawAnnotation(dc, xf, _preview, FormatText, DarkPages);
         if (_drag == Drag.Ink && _dragPage == page && _ink?.Count > 0)
         {
             var a = new Annotation { Kind = AnnotKind.Ink, Color = Settings.Current.StrokeColor, Width = Settings.Current.StrokeWidth, Strokes = new() { _ink } };
-            MarkupLayer.DrawAnnotation(dc, xf, a, FormatText);
+            MarkupLayer.DrawAnnotation(dc, xf, a, FormatText, DarkPages);
         }
         if (_rectPage == page && _rect is PRect r)
         {
@@ -937,7 +937,7 @@ public sealed partial class DocumentView
         else
         {
             _editor.FontFamily = TextLayout.Family;
-            _editor.Foreground = new SolidColorBrush(MarkupLayer.Ink(a.Color));
+            _editor.Foreground = new SolidColorBrush(MarkupLayer.Ink(a.Color, DarkPages));
             _editor.CaretBrush = _editor.Foreground;
             if (a.Fill is uint f) _editor.Background = new SolidColorBrush(Annotation.ToColor(f));
             _editor.TextChanged += (_, _) =>

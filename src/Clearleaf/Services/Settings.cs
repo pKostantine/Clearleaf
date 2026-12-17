@@ -27,8 +27,24 @@ public sealed class Settings
     public double WindowWidth { get; set; } = 1100;
     public double WindowHeight { get; set; } = 820;
     public bool MarkupBarVisible { get; set; }
+    /// <summary>Unused since Dark Pages became per document; kept so older settings files still load.</summary>
     public bool DarkPages { get; set; }
     public bool DarkPagesFollowSystem { get; set; }
+    /// <summary>Dark Pages choices made for individual PDFs, keyed by full path.</summary>
+    public Dictionary<string, bool> DarkPagesByFile { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public bool? DarkPagesFor(string path) =>
+        path != null && DarkPagesByFile.TryGetValue(path, out var v) ? v : null;
+
+    public void SetDarkPagesFor(string path, bool on)
+    {
+        if (path == null) return;
+        DarkPagesByFile.Remove(path);
+        DarkPagesByFile[path] = on;
+        // Keep the list from growing forever: drop the oldest entries (insertion order).
+        while (DarkPagesByFile.Count > 300) DarkPagesByFile.Remove(DarkPagesByFile.Keys.First());
+        Save();
+    }
 
     static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Clearleaf");
     static readonly string FilePath = Path.Combine(Dir, "settings.json");

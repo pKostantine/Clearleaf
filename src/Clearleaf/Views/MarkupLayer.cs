@@ -48,7 +48,7 @@ public sealed class MarkupLayer : FrameworkElement
         foreach (var a in page.Annots)
         {
             if (_owner.IsEditing(a)) { DrawTextBoxFrame(dc, xf, a, true); continue; }
-            DrawAnnotation(dc, xf, a, _owner.FormatText);
+            DrawAnnotation(dc, xf, a, _owner.FormatText, _owner.DarkPages);
         }
 
         foreach (var r in _owner.TextSelectionRectsFor(page))
@@ -61,27 +61,25 @@ public sealed class MarkupLayer : FrameworkElement
     }
 
     /// <summary>On Dark Pages, near-black ink (text boxes, signatures, black pens) is shown light so it stays readable.</summary>
-    public static bool DarkInk { get; set; }
-
-    public static Color Ink(uint argb)
+    public static Color Ink(uint argb, bool dark)
     {
         var c = Annotation.ToColor(argb);
-        if (!DarkInk) return c;
+        if (!dark) return c;
         int mx = Math.Max(c.R, Math.Max(c.G, c.B)), mn = Math.Min(c.R, Math.Min(c.G, c.B));
         if ((mx + mn) / 2 > 90) return c;
         var (r, g, b) = Engine.DarkFilter.Map(c.R, c.G, c.B);
         return Color.FromArgb(c.A, r, g, b);
     }
 
-    public static void DrawAnnotation(DrawingContext dc, PageXform xf, Annotation a, Func<string, double, Brush, FormattedText> fmt)
+    public static void DrawAnnotation(DrawingContext dc, PageXform xf, Annotation a, Func<string, double, Brush, FormattedText> fmt, bool dark = false)
     {
-        var color = Ink(a.Color);
+        var color = Ink(a.Color, dark);
         switch (a.Kind)
         {
             case AnnotKind.Highlight:
                 {
                     // Over dark paper a faint highlight turns muddy, so it is drawn stronger there.
-                    var b = new SolidColorBrush(Color.FromArgb(DarkInk ? (byte)0x8C : (byte)0x66, color.R, color.G, color.B));
+                    var b = new SolidColorBrush(Color.FromArgb(dark ? (byte)0x8C : (byte)0x66, color.R, color.G, color.B));
                     foreach (var r in a.Rects) dc.DrawRectangle(b, null, xf.ToView(r));
                     break;
                 }

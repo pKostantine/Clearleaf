@@ -60,6 +60,17 @@ public sealed partial class DocumentView : Grid
     public Color AccentColor { get; private set; } = Color.FromRgb(0x0A, 0x84, 0xFF);
     public Brush SelectionBrush { get; private set; }
 
+    /// <summary>Dark Pages for the document in this view only.</summary>
+    public bool DarkPages => _s?.DarkPages == true;
+
+    /// <summary>Applies this document's Dark Pages state to the paper colour (renders follow via the session).</summary>
+    public void ApplyDarkPages()
+    {
+        var b = new SolidColorBrush(DarkPages ? Color.FromRgb(0x1F, 0x1F, 0x21) : Colors.White);
+        b.Freeze();
+        Resources["PaperBrush"] = b;
+    }
+
     public event Action<int> CurrentPageChanged;
     public event Action ZoomChanged;
 
@@ -116,6 +127,7 @@ public sealed partial class DocumentView : Grid
             _s.AnnotationsChanged -= OnAnnots;
         }
         _s = s;
+        ApplyDarkPages();
         ClearViews();
         ClearInteraction();
         _currentPage = -1;
@@ -383,7 +395,7 @@ public sealed partial class DocumentView : Grid
         int gen = ++v.Gen;
         int version = p.Version;
         var s = _s;
-        _ = RenderBase(s, v, p, w, h, gen, version, App.DarkPagesActive);
+        _ = RenderBase(s, v, p, w, h, gen, version, s.DarkPages);
     }
 
     async Task RenderBase(DocSession s, PageView v, PageModel p, int w, int h, int gen, int version, bool dark)
@@ -451,7 +463,7 @@ public sealed partial class DocumentView : Grid
             if (v.DetailRect.Equals(tile) && v.DetailFullW == fullW && v.Detail.Source != null) continue;
             int gen = ++v.DetailGen;
             var s = _s;
-            _ = RenderDetail(s, v, p, fullW, fullH, tile, gen, App.DarkPagesActive);
+            _ = RenderDetail(s, v, p, fullW, fullH, tile, gen, s.DarkPages);
         }
     }
 

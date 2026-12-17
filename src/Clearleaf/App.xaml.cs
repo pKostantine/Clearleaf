@@ -16,16 +16,13 @@ public partial class App : Application
     Mutex _mutex;
     public static bool IsDark { get; private set; }
 
-    /// <summary>Whether pages are shown with Dark Pages right now (explicitly on, or following a dark Windows theme).</summary>
-    public static bool DarkPagesActive => Services.Settings.Current.DarkPages || (Services.Settings.Current.DarkPagesFollowSystem && IsDark);
+    /// <summary>Dark Pages for a document nobody has chosen for yet: on only when following a dark Windows theme.</summary>
+    public static bool DefaultDarkPages => Services.Settings.Current.DarkPagesFollowSystem && IsDark;
 
-    /// <summary>Re-renders every open window's pages after Dark Pages changes.</summary>
-    public static void RefreshDarkPages()
+    /// <summary>Lets every window re-check documents that follow the default (theme or setting changed).</summary>
+    public static void RefreshDarkPagesDefaults()
     {
-        bool dark = DarkPagesActive;
-        Current.Resources["PaperBrush"] = Frozen(dark ? 0xFF1F1F21 : 0xFFFFFFFF);
-        Views.MarkupLayer.DarkInk = dark;
-        foreach (var w in Current.Windows.OfType<MainWindow>()) w.OnDarkPagesChanged();
+        foreach (var w in Current.Windows.OfType<MainWindow>()) w.OnDarkPagesDefaultChanged();
     }
     ResourceDictionary _theme;
 
@@ -40,8 +37,12 @@ public partial class App : Application
         }
 
         // Second launch: hand the files to the running copy, which opens them instantly.
-        _mutex = new Mutex(true, InstanceKey, out bool first);
-        if (!first && ForwardToRunningInstance(args))
+        // --new-instance (used by run_dev.bat) runs separately from an installed copy that is already open.
+        bool separate = args.Contains("--new-instance");
+        args = args.Where(a => a != "--new-instance").ToArray();
+        bool first = true;
+        if (!separate) _mutex = new Mutex(true, InstanceKey, out first);
+        if (!separate && !first && ForwardToRunningInstance(args))
         {
             Shutdown(0);
             return;
@@ -69,7 +70,7 @@ public partial class App : Application
             Services.Dialogs.Error(Current?.MainWindow, "Something went wrong", ev.Exception.Message);
         };
 
-        if (first) StartPipeServer();
+        if (first && !separate) StartPipeServer();
 
         var files = args.Where(File.Exists).ToList();
         if (files.Count == 0) new MainWindow().Show();
@@ -157,7 +158,6 @@ public partial class App : Application
 
     void ApplyTheme()
     {
-        bool wasDarkPages = _themeApplied && DarkPagesActive;
         IsDark = SystemUsesDark();
         var d = new ResourceDictionary();
         void B(string key, uint argb) => d[key] = Frozen(argb);
@@ -189,10 +189,9 @@ public partial class App : Application
         _theme = d;
         Resources.MergedDictionaries.Add(d);
         foreach (var w in Windows.OfType<MainWindow>()) w.ApplyFrameTheme();
-        if (!_themeApplied || wasDarkPages != DarkPagesActive) RefreshDarkPages();
-        _themeApplied = true;
+        Resources["PaperBrush"] = Frozen(0xFFFFFFFF); // each document view overrides this for Dark Pages
+        RefreshDarkPagesDefaults();
     }
-    bool _themeApplied;
 
     static SolidColorBrush Frozen(uint argb)
     {

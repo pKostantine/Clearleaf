@@ -88,8 +88,7 @@ public partial class MainWindow : Window
         UpdateTitle();
         UpdateToolButtons();
         UpdateEnabled();
-        BtnDark.IsChecked = MiDarkPages.IsChecked = App.DarkPagesActive;
-        MiDarkFollow.IsChecked = _settings.DarkPagesFollowSystem;
+        UpdateDarkPagesButtons();
 
         Drop += Window_Drop;
         DragOver += (_, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
@@ -185,6 +184,7 @@ public partial class MainWindow : Window
             Session.Close();
         }
         Session = s;
+        ResolveDarkPages(s);
         s.PropertyChanged += Session_PropertyChanged;
         s.AnnotationsChanged += Session_AnnotationsChanged;
         s.StructureChanged += Session_StructureChanged;
@@ -198,6 +198,7 @@ public partial class MainWindow : Window
         ApplySidebar();
         UpdateTitle();
         UpdateEnabled();
+        UpdateDarkPagesButtons();
         Keyboard.Focus(View);
     }
 
@@ -462,6 +463,7 @@ public partial class MainWindow : Window
             BusyText.Text = "Saving...";
             Busy.Visibility = Visibility.Visible;
             await Session.SaveAsync(path);
+            if (Session.DarkPagesExplicit) _settings.SetDarkPagesFor(Session.FilePath, Session.DarkPages);
             _settings.AddRecent(Session.FilePath);
             RefreshRecent();
             UpdateTitle();
@@ -737,32 +739,60 @@ public partial class MainWindow : Window
         MiTwo.IsChecked = m == DisplayMode.TwoPages;
     }
 
+    /// <summary>
+    /// Dark Pages belongs to each PDF. A file keeps the choice made for it last time; a file with no
+    /// choice yet follows the "Follow Windows Theme" default.
+    /// </summary>
+    void ResolveDarkPages(DocSession s)
+    {
+        if (s.DarkPagesExplicit) return;
+        var chosen = _settings.DarkPagesFor(s.FilePath);
+        s.DarkPagesExplicit = chosen.HasValue;
+        s.DarkPages = chosen ?? App.DefaultDarkPages;
+    }
+
     void DarkPages_Click(object sender, RoutedEventArgs e)
     {
-        // With "follow Windows" on, the toggle overrides in whichever direction the theme put it.
-        if (_settings.DarkPagesFollowSystem && App.IsDark) { _settings.DarkPagesFollowSystem = false; _settings.DarkPages = false; }
-        else _settings.DarkPages = !_settings.DarkPages;
-        _settings.Save();
-        App.RefreshDarkPages();
-        View.ShowHud(App.DarkPagesActive ? "Dark Pages On" : "Dark Pages Off");
+        UpdateDarkPagesButtons(); // undo the button's own toggle until the state is applied
+        if (Session == null) return;
+        Session.DarkPages = !Session.DarkPages;
+        Session.DarkPagesExplicit = true;
+        _settings.SetDarkPagesFor(Session.FilePath, Session.DarkPages);
+        ApplyDarkPagesToView();
+        View.ShowHud(Session.DarkPages ? "Dark Pages On" : "Dark Pages Off");
     }
 
     void DarkFollow_Click(object sender, RoutedEventArgs e)
     {
         _settings.DarkPagesFollowSystem = !_settings.DarkPagesFollowSystem;
-        if (_settings.DarkPagesFollowSystem) _settings.DarkPages = false;
         _settings.Save();
-        App.RefreshDarkPages();
+        App.RefreshDarkPagesDefaults();
     }
 
-    /// <summary>Called by the app when Dark Pages turns on or off.</summary>
-    public void OnDarkPagesChanged()
+    /// <summary>The theme or the default changed: documents without their own choice follow it.</summary>
+    public void OnDarkPagesDefaultChanged()
     {
-        bool on = App.DarkPagesActive;
+        if (Session != null && !Session.DarkPagesExplicit && Session.DarkPages != App.DefaultDarkPages)
+        {
+            Session.DarkPages = App.DefaultDarkPages;
+            ApplyDarkPagesToView();
+        }
+        UpdateDarkPagesButtons();
+    }
+
+    void ApplyDarkPagesToView()
+    {
+        View.ApplyDarkPages();
+        Session?.RefreshAllVisuals();
+        UpdateDarkPagesButtons();
+    }
+
+    void UpdateDarkPagesButtons()
+    {
+        bool on = Session?.DarkPages == true;
         BtnDark.IsChecked = on;
         MiDarkPages.IsChecked = on;
         MiDarkFollow.IsChecked = _settings.DarkPagesFollowSystem;
-        Session?.RefreshAllVisuals();
     }
 
     void NextPage_Click(object sender, RoutedEventArgs e) => View.GoToPage(View.CurrentPageIndex + 1);
